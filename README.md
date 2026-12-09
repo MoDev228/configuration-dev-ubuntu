@@ -1,19 +1,93 @@
-# Commandes de configuration — Environnement Ubuntu
+# Environnement de développement Ubuntu
 
-> Commandes utilisées pour installer et configurer l'environnement de développement.
+Guide personnel pour installer, configurer, vérifier et maintenir un poste de développement sous Ubuntu.
+
+> **Environnement de référence :** Ubuntu 26.10 (Stonking), Zsh, Node.js avec NVM, Python avec uv, PHP avec Composer, MySQL, PostgreSQL, Git et VS Code.
+>
+> Les versions des paquets évoluent avec Ubuntu. Vérifie toujours les versions candidates avec `apt policy <paquet>` avant une installation. Certaines commandes sont facultatives et ne doivent être exécutées que si l'outil est nécessaire.
 
 ---
 
-## 1. Mise à jour du système
+## Sommaire
+
+1. [Principes de sécurité](#1-principes-de-sécurité)
+2. [Mise à jour et outils système](#2-mise-à-jour-et-outils-système)
+3. [Zsh et Oh My Zsh](#3-zsh-et-oh-my-zsh)
+4. [Outils en ligne de commande](#4-outils-en-ligne-de-commande)
+5. [Git, GitHub CLI et SSH](#5-git-github-cli-et-ssh)
+6. [Node.js, NVM et pnpm](#6-nodejs-nvm-et-pnpm)
+7. [Python, pipx et uv](#7-python-pipx-et-uv)
+8. [PHP et extensions](#8-php-et-extensions)
+9. [Composer](#9-composer)
+10. [MySQL](#10-mysql)
+11. [PostgreSQL](#11-postgresql)
+12. [Docker et Docker Compose](#12-docker-et-docker-compose)
+13. [Visual Studio Code](#13-visual-studio-code)
+14. [Contrôles rapides](#14-contrôles-rapides)
+15. [Maintenance](#15-maintenance)
+16. [Commandes Git et Docker utiles](#16-commandes-git-et-docker-utiles)
+
+---
+
+## 1. Principes de sécurité
+
+- Utiliser `sudo` uniquement pour les opérations système qui le nécessitent.
+- Ne jamais utiliser `sudo` avec `npm`, `pnpm`, `pip`, `uv` ou Composer installé dans le répertoire personnel.
+- Ne jamais placer de mot de passe, jeton API, clé privée SSH ou fichier `.env` dans Git.
+- Ne jamais exécuter un script distant avec `curl | bash` sans avoir vérifié sa provenance et son contenu.
+- Installer les extensions VS Code et les dépendances uniquement depuis des éditeurs ou projets de confiance.
+- Garder MySQL et PostgreSQL accessibles uniquement localement sur un poste de développement, sauf besoin réseau explicite.
+- Faire une sauvegarde avant toute suppression ou modification importante.
+
+### Fichiers sensibles à ignorer dans Git
+
+Exemple à adapter dans le fichier `.gitignore` de chaque projet :
+
+```gitignore
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_ed25519
+id_rsa
+`;
+
+Ne jamais publier une clé privée. Le fichier `.gitignore` ne retire pas un secret déjà suivi par Git : il faut alors le retirer de l'index et, si le secret a été publié, le révoquer.
+
+---
+
+## 2. Mise à jour et outils système
+
+### Identifier Ubuntu
+
+```bash
+cat /etc/os-release
+lsb_release -a
+uname -r
+```
+
+### Mettre à jour l'index APT
 
 ```bash
 sudo apt update
-sudo apt upgrade -y
 ```
 
----
+### Examiner les mises à jour disponibles
 
-# 2. Outils système de base
+```bash
+apt list --upgradable
+```
+
+### Installer les mises à jour
+
+```bash
+sudo apt upgrade
+```
+
+Lire la liste des changements proposés avant de confirmer. Ubuntu peut déployer certaines mises à jour progressivement.
+
+### Installer les outils de base
 
 ```bash
 sudo apt install -y \
@@ -22,68 +96,64 @@ sudo apt install -y \
   wget \
   unzip \
   zip \
-  build-essential
+  build-essential \
+  gcc \
+  g++ \
+  make
+```
+
+### Vérifier le compilateur
+
+```bash
+gcc --version
+g++ --version
+make --version
 ```
 
 ---
 
-# 3. Zsh
+## 3. Zsh et Oh My Zsh
 
-## Installation
+### Installer Zsh
 
 ```bash
 sudo apt install -y zsh
-```
-
-## Vérification
-
-```bash
 zsh --version
 ```
 
-## Définir Zsh comme shell par défaut
+### Définir Zsh comme shell par défaut
 
 ```bash
-chsh -s "$(which zsh)"
+chsh -s "$(command -v zsh)"
 ```
 
----
+Fermer puis rouvrir la session pour appliquer le changement.
 
-# 4. Oh My Zsh
+### Installer Oh My Zsh
 
-## Installation
+Consulter d'abord le script officiel avant de l'exécuter :
+
+```bash
+less <(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)
+```
+
+Après vérification, lancer l'installation :
 
 ```bash
 sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 ```
 
-## Vérification
-
-```bash
-echo "$ZSH"
-```
-
----
-
-# 5. Plugins Zsh
-
-## zsh-autosuggestions
+### Installer les plugins
 
 ```bash
 git clone https://github.com/zsh-users/zsh-autosuggestions \
   "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-autosuggestions"
-```
 
-## zsh-syntax-highlighting
-
-```bash
 git clone https://github.com/zsh-users/zsh-syntax-highlighting.git \
   "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting"
 ```
 
----
-
-# 6. Powerlevel10k
+### Installer Powerlevel10k
 
 ```bash
 git clone --depth=1 https://github.com/romkatv/powerlevel10k.git \
@@ -94,43 +164,7 @@ Dans `~/.zshrc` :
 
 ```zsh
 ZSH_THEME="powerlevel10k/powerlevel10k"
-```
 
-Puis :
-
-```bash
-source ~/.zshrc
-```
-
----
-
-# 7. MesloLGS Nerd Font
-
-Créer le dossier :
-
-```bash
-mkdir -p ~/.local/share/fonts/MesloLGS
-```
-
-Après avoir placé les fichiers `.ttf` dans ce dossier :
-
-```bash
-fc-cache -fv
-```
-
----
-
-# 8. Configuration Zsh
-
-Éditer :
-
-```bash
-nano ~/.zshrc
-```
-
-Configuration des plugins :
-
-```zsh
 plugins=(
   git
   zsh-autosuggestions
@@ -138,19 +172,30 @@ plugins=(
 )
 ```
 
+Le plugin `zsh-syntax-highlighting` doit rester en dernier dans la liste des plugins.
+
 Recharger :
 
 ```bash
 source ~/.zshrc
 ```
 
----
+### Installer MesloLGS Nerd Font
 
-# 9. Outils CLI
+Télécharger les variantes MesloLGS NF depuis le dépôt officiel de Powerlevel10k, puis installer les fichiers de police dans :
 
 ```bash
-sudo apt update
+mkdir -p ~/.local/share/fonts
+fc-cache -f
 ```
+
+Sélectionner ensuite la police dans les paramètres du terminal. Ne télécharger les polices que depuis une source fiable.
+
+---
+
+## 4. Outils en ligne de commande
+
+### Installation
 
 ```bash
 sudo apt install -y \
@@ -167,15 +212,14 @@ sudo apt install -y \
   httpie
 ```
 
-## Aliases Ubuntu
+### Particularités des noms de commandes Ubuntu
 
-Éditer :
+Sur Ubuntu, certains paquets exposent un exécutable avec un nom différent :
 
-```bash
-nano ~/.zshrc
-```
+- `fd-find` fournit généralement `fdfind`.
+- `bat` peut être disponible sous le nom `batcat`.
 
-Ajouter :
+Ajouter dans `~/.zshrc` si ces alias sont utiles :
 
 ```zsh
 alias fd='fdfind'
@@ -188,470 +232,479 @@ Recharger :
 source ~/.zshrc
 ```
 
----
-
-# 10. Git
-
-## Installation
+### Vérifier les outils
 
 ```bash
-sudo apt install -y git
+tree --version
+htop --version
+btop --version
+jq --version
+rg --version
+fdfind --version
+fzf --version
+batcat --version
+ncdu --version
+tmux -V
+http --version
 ```
 
-## Configuration
+---
+
+## 5. Git, GitHub CLI et SSH
+
+### Installer Git et GitHub CLI
+
+```bash
+sudo apt install -y git gh
+```
+
+Si le paquet `gh` n'est pas disponible dans les dépôts configurés, suivre la procédure d'installation officielle : https://github.com/cli/cli/blob/trunk/docs/install_linux.md.
+
+### Configurer Git
+
+Remplacer l'adresse par l'adresse e-mail associée au compte GitHub :
 
 ```bash
 git config --global user.name "MoDev228"
-git config --global user.email "TON_EMAIL"
+git config --global user.email "ADRESSE_EMAIL"
 git config --global init.defaultBranch main
+git config --global pull.ff only
 ```
 
-## Vérification
+Vérifier :
 
 ```bash
 git config --global --list --show-origin
+git --version
+gh --version
 ```
 
----
-
-# 11. GitHub CLI
-
-## Ajouter le dépôt officiel GitHub CLI
-
-```bash
-(type -p wget >/dev/null || (sudo apt update && sudo apt install wget -y)) \
-  && sudo mkdir -p -m 755 /etc/apt/keyrings \
-  && wget -qO- https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-  | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
-  && sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
-  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-  | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
-```
-
-## Installation
-
-```bash
-sudo apt update
-sudo apt install -y gh
-```
-
-## Authentification
+### Authentifier GitHub CLI
 
 ```bash
 gh auth login
-```
-
-## Vérification
-
-```bash
 gh auth status
 ```
 
----
+### Générer une clé SSH ED25519
 
-# 12. SSH pour GitHub
-
-## Générer une clé ED25519
+Ne pas écraser une clé existante sans l'avoir vérifiée :
 
 ```bash
-ssh-keygen -t ed25519 -C "TON_EMAIL"
+ls -la ~/.ssh
 ```
 
-## Démarrer ssh-agent
+Si aucune clé adaptée n'existe :
+
+```bash
+ssh-keygen -t ed25519 -C "ADRESSE_EMAIL"
+```
+
+Démarrer l'agent et charger la clé :
 
 ```bash
 eval "$(ssh-agent -s)"
-```
-
-## Ajouter la clé
-
-```bash
 ssh-add ~/.ssh/id_ed25519
-```
-
-## Vérifier les clés chargées
-
-```bash
 ssh-add -l
 ```
 
-## Afficher la clé publique
+Afficher uniquement la clé publique à ajouter dans les paramètres GitHub :
 
 ```bash
 cat ~/.ssh/id_ed25519.pub
 ```
 
-## Tester GitHub
+Tester :
 
 ```bash
 ssh -T git@github.com
 ```
 
+**Sécurité :** partager uniquement le fichier se terminant par `.pub`. Ne jamais transmettre `~/.ssh/id_ed25519`, qui est la clé privée.
+
 ---
 
-# 13. Node.js avec NVM
+## 6. Node.js, NVM et pnpm
 
-## Installation de NVM
+### Installer NVM
+
+Vérifier la dernière version publiée sur https://github.com/nvm-sh/nvm avant de remplacer le numéro de version ci-dessous.
 
 ```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
 ```
 
-## Charger NVM
+Recharger Zsh :
 
 ```bash
 source ~/.zshrc
 ```
 
-Ou :
+Si nécessaire, ajouter dans `~/.zshrc` :
 
-```bash
+```zsh
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
 ```
 
-## Installer Node.js
+### Installer Node.js LTS
 
 ```bash
 nvm install --lts
+nvm use --lts
+nvm alias default 'lts/*'
 ```
 
-Pour installer une version précise :
+### Gérer les versions
 
 ```bash
+nvm ls
 nvm install 24
-```
-
-## Utiliser une version
-
-```bash
 nvm use 24
+nvm uninstall 24
 ```
 
-## Définir la version par défaut
-
-```bash
-nvm alias default 24
-```
-
-## Vérifier
+### Vérifier
 
 ```bash
 node --version
 npm --version
+command -v node
 ```
 
----
+### Installer pnpm
 
-# 14. pnpm
-
-## Définir PNPM_HOME
+Avec Node.js chargé par NVM :
 
 ```bash
-export PNPM_HOME="$HOME/.local/share/pnpm"
+npm install --global pnpm
 ```
 
-## Ajouter pnpm au PATH
-
-```bash
-case ":$PATH:" in
-  *":$PNPM_HOME/bin:"*) ;;
-  *) export PATH="$PNPM_HOME/bin:$PATH" ;;
-esac
-```
-
-## Installer pnpm
-
-```bash
-corepack enable
-corepack prepare pnpm@latest --activate
-```
-
-## Vérifier
+Vérifier :
 
 ```bash
 pnpm --version
+pnpm config get registry
+```
+
+**Sécurité :** ne pas utiliser `sudo npm` ou `sudo pnpm`. Les scripts de cycle de vie des paquets peuvent exécuter du code pendant l'installation ; examiner les dépendances et privilégier les paquets maintenus.
+
+---
+
+## 7. Python, pipx et uv
+
+### Installer Python et pipx
+
+```bash
+sudo apt install -y python3 python3-venv python3-pip pipx
+```
+
+Configurer le PATH utilisateur :
+
+```bash
+pipx ensurepath
+```
+
+Fermer puis rouvrir le terminal si le PATH vient d'être modifié.
+
+### Installer uv avec pipx
+
+```bash
+pipx install uv
+uv --version
+```
+
+### Créer un projet Python
+
+```bash
+mkdir -p ~/develop/python
+cd ~/develop/python
+uv init mon-projet
+cd mon-projet
+```
+
+### Ajouter une dépendance
+
+```bash
+uv add requests
+uv run python -c "import requests; print(requests.__version__)"
+```
+
+### Exécuter le projet
+
+```bash
+uv run python
+```
+
+### Bonnes pratiques
+
+- Utiliser un environnement virtuel par projet.
+- Versionner `pyproject.toml` et `uv.lock`.
+- Ne pas versionner `.venv/`.
+- Éviter `sudo pip install` et les installations globales dans le Python géré par Ubuntu.
+
+Exemple de règles `.gitignore` :
+
+```gitignore
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.env
+.env.*
+!.env.example
 ```
 
 ---
 
-# 15. Python
+## 8. PHP et extensions
 
-## Installation
-
-```bash
-sudo apt update
-sudo apt install -y python3 python3-pip python3-venv
-```
-
-## Vérification
-
-```bash
-python3 --version
-pip3 --version
-```
-
----
-
-# 16. PHP
-
-## Vérifier la version disponible
+### Vérifier la version disponible
 
 ```bash
 apt policy php
 ```
 
-## Installation
+### Installer PHP CLI et les extensions utiles
 
 ```bash
-sudo apt update
 sudo apt install -y \
-  php \
   php-cli \
   php-common \
   php-curl \
   php-mbstring \
-  php-mysql \
-  php-pgsql \
   php-xml \
-  php-zip
+  php-zip \
+  php-intl \
+  php-pgsql \
+  php-mysql \
+  php-sqlite3 \
+  php-bcmath \
+  php-gd
 ```
 
-## Vérification
+### Vérifier PHP
 
 ```bash
 php --version
-```
-
-## Extensions
-
-```bash
+php --ini
 php -m
 ```
 
+### Vérifier les pilotes PDO
+
+```bash
+php -r 'print_r(PDO::getAvailableDrivers());'
+```
+
+Les pilotes attendus dépendent des extensions installées : `mysql`, `pgsql` et `sqlite`.
+
 ---
 
-# 17. Composer
+## 9. Composer
 
-## Télécharger l'installateur
+### Installer Composer dans le répertoire utilisateur
 
-```bash
-php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
-```
-
-## Vérifier le programme d'installation
+Cette procédure compare la signature SHA-384 de l'installateur avec celle publiée par Composer avant de l'exécuter.
 
 ```bash
-php -r "if (hash_file('sha384', 'composer-setup.php') === 'HASH_OFFICIEL') { echo 'Installer verified'; } else { echo 'Installer corrupt'; unlink('composer-setup.php'); } echo PHP_EOL;"
+mkdir -p "$HOME/.local/bin"
+cd "$(mktemp -d)"
+
+EXPECTED_CHECKSUM="$(curl -fsSL https://composer.github.io/installer.sig)"
+curl -fsSLo composer-setup.php https://getcomposer.org/installer
+ACTUAL_CHECKSUM="$(php -r "echo hash_file('sha384', 'composer-setup.php');")"
+
+if [ "$EXPECTED_CHECKSUM" != "$ACTUAL_CHECKSUM" ]; then
+  echo "Erreur : signature de l'installateur Composer invalide."
+  rm -f composer-setup.php
+  exit 1
+fi
+
+php composer-setup.php --install-dir="$HOME/.local/bin" --filename=composer
+rm -f composer-setup.php
 ```
 
-> Remplacer `HASH_OFFICIEL` par le hash actuellement publié par Composer.
+S'assurer que `~/.local/bin` est dans le PATH :
 
-## Installer Composer
-
-```bash
-sudo php composer-setup.php \
-  --install-dir=/usr/local/bin \
-  --filename=composer
+```zsh
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-## Supprimer l'installateur
-
-```bash
-php -r "unlink('composer-setup.php');"
-```
-
-## Vérifier
+### Vérifier Composer
 
 ```bash
 composer --version
+composer diagnose
+composer config --global sort-packages true
 ```
 
-## Diagnostic
+### Dans chaque projet PHP
 
 ```bash
-composer diagnose
+composer install
+composer audit
 ```
+
+Versionner `composer.lock` pour une application. Ne jamais publier les identifiants privés présents dans la configuration Composer.
 
 ---
 
-# 18. MySQL
+## 10. MySQL
 
-## Installation
+### Installer le serveur et le client
 
 ```bash
-sudo apt update
-sudo apt install -y mysql-server
+apt policy mysql-server mysql-client
+sudo apt install -y mysql-server mysql-client
 ```
 
-## Vérifier le service
+### Vérifier le service
 
 ```bash
-systemctl is-enabled mysql
 systemctl is-active mysql
+systemctl is-enabled mysql
+mysql --version
 ```
 
-## Sécuriser MySQL
-
-```bash
-sudo mysql_secure_installation
-```
-
-## Connexion administrateur
+### Connexion administrateur locale
 
 ```bash
 sudo mysql
 ```
 
-## Créer l'utilisateur de développement
+Dans le client SQL :
 
 ```sql
-CREATE USER 'modev'@'localhost' IDENTIFIED BY 'MOT_DE_PASSE';
+SELECT VERSION();
+SELECT USER(), CURRENT_USER();
+SHOW VARIABLES WHERE Variable_name IN ('bind_address', 'port', 'mysqlx_bind_address');
+SELECT user, host, account_locked FROM mysql.user ORDER BY user, host;
 ```
 
-## Vérifier l'utilisateur
+Quitter :
 
 ```sql
-SELECT User, Host
-FROM mysql.user;
+exit;
 ```
 
-## Vérifier les privilèges
+### Créer une base et un compte dédiés à un projet
+
+Exemple à personnaliser. Utiliser un mot de passe unique et robuste ; ne pas le placer dans un dépôt Git.
 
 ```sql
-SHOW GRANTS FOR 'modev'@'localhost';
+CREATE DATABASE nom_du_projet
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+CREATE USER 'utilisateur_projet'@'localhost'
+  IDENTIFIED BY 'REMPLACER_PAR_UN_SECRET_LONG';
+
+GRANT ALL PRIVILEGES ON nom_du_projet.*
+  TO 'utilisateur_projet'@'localhost';
+
+SHOW GRANTS FOR 'utilisateur_projet'@'localhost';
 ```
 
-## Tester la connexion
+Tester depuis le terminal :
 
 ```bash
-mysql -u modev -p
+mysql -u utilisateur_projet -p -h localhost nom_du_projet
 ```
+
+**Sécurité :** ne pas utiliser `root` dans une application. Accorder les privilèges uniquement sur la base concernée. Pour un serveur de développement local, conserver une écoute sur `127.0.0.1` tant qu'un accès réseau n'est pas nécessaire. Ne pas ouvrir le port 3306 sur Internet.
 
 ---
 
-# 19. Créer une base MySQL pour un projet
+## 11. PostgreSQL
 
-```sql
-CREATE DATABASE nom_de_la_base
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
-```
-
-Accorder les droits uniquement sur cette base :
-
-```sql
-GRANT ALL PRIVILEGES
-ON nom_de_la_base.*
-TO 'modev'@'localhost';
-```
-
-Appliquer :
-
-```sql
-FLUSH PRIVILEGES;
-```
-
----
-
-# 20. PostgreSQL
-
-## Installation
+### Installer le serveur et le client
 
 ```bash
-sudo apt update
+apt policy postgresql postgresql-client
 sudo apt install -y postgresql postgresql-client
 ```
 
-## Vérifier le service
-
-```bash
-systemctl is-enabled postgresql
-systemctl is-active postgresql
-```
-
-## Vérifier les clusters
+### Vérifier le cluster et le service
 
 ```bash
 pg_lsclusters
+pg_isready
+systemctl is-active postgresql
 ```
 
-## Créer le rôle `modev`
+Le service global peut apparaître comme `active (exited)` sur certaines installations : vérifier surtout l'état du cluster avec `pg_lsclusters`.
 
-```bash
-sudo -u postgres createuser --createdb --pwprompt modev
-```
-
-## Afficher les rôles
+### Lister les rôles
 
 ```bash
 sudo -u postgres psql -c "\du"
 ```
 
-## Tester la connexion
+### Créer un rôle applicatif
+
+Vérifier d'abord que le rôle n'existe pas déjà :
 
 ```bash
-psql -U modev -h localhost -d postgres -W
+sudo -u postgres psql
 ```
 
-## Tester la connexion SQL
+Dans PostgreSQL :
 
 ```sql
-SELECT current_user, current_database(), version();
-```
-
-## Quitter PostgreSQL
-
-```sql
+CREATE ROLE utilisateur_projet LOGIN PASSWORD 'REMPLACER_PAR_UN_SECRET_LONG';
+CREATE DATABASE nom_du_projet OWNER utilisateur_projet;
+\du
 \q
 ```
 
+### Tester la connexion TCP
+
+```bash
+psql -h localhost -U utilisateur_projet -d nom_du_projet -W
+```
+
+Dans PostgreSQL :
+
+```sql
+SELECT current_user, current_database(), version();
+\q
+```
+
+**Sécurité :** privilégier SCRAM-SHA-256 pour l'authentification par mot de passe. Ne pas exposer le port 5432 publiquement. Créer un rôle par application avec les droits strictement nécessaires.
+
 ---
 
-# 21. Docker
+## 12. Docker et Docker Compose
 
-## Installer les prérequis
+### Installer Docker Engine depuis le dépôt officiel
+
+Suivre la documentation officielle : https://docs.docker.com/engine/install/ubuntu/.
+
+Les commandes ci-dessous ajoutent le dépôt APT officiel. Vérifier le nom de code Ubuntu pris en charge par Docker avant l'installation.
 
 ```bash
 sudo apt update
 sudo apt install -y ca-certificates curl
-```
-
-## Créer le répertoire des clés
-
-```bash
 sudo install -m 0755 -d /etc/apt/keyrings
-```
 
-## Ajouter la clé officielle Docker
-
-```bash
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
   -o /etc/apt/keyrings/docker.asc
-```
 
-```bash
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-```
 
-## Ajouter le dépôt Docker
-
-```bash
 echo \
   "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu \
   $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | \
   sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 ```
 
-## Mettre à jour les dépôts
+Installer les paquets :
 
 ```bash
 sudo apt update
-```
-
-## Installer Docker
-
-```bash
 sudo apt install -y \
   docker-ce \
   docker-ce-cli \
@@ -660,172 +713,95 @@ sudo apt install -y \
   docker-compose-plugin
 ```
 
-## Vérifier
+### Activer et vérifier Docker
 
 ```bash
+sudo systemctl enable --now docker
+systemctl is-active docker
 docker --version
 docker compose version
 ```
 
-## Activer Docker au démarrage
+### Tester l'installation
 
 ```bash
-sudo systemctl enable docker
-sudo systemctl start docker
+sudo docker run --rm hello-world
 ```
 
-## Vérifier le service
+### Utiliser Docker sans sudo : avertissement important
 
-```bash
-systemctl is-enabled docker
-systemctl is-active docker
-```
-
----
-
-# 22. Utiliser Docker sans sudo
-
-Ajouter l'utilisateur courant au groupe Docker :
+L'ajout au groupe `docker` permet généralement de contrôler Docker sans `sudo` :
 
 ```bash
 sudo usermod -aG docker "$USER"
 ```
 
-Actualiser la session :
-
-```bash
-newgrp docker
-```
-
-Vérifier :
-
-```bash
-groups
-```
-
-## Tester Docker
-
-```bash
-docker run hello-world
-```
+Il faut ensuite ouvrir une nouvelle session. **Attention : le groupe `docker` confère des privilèges équivalents à root sur la machine.** Ne l'accorde qu'à un utilisateur de confiance. Ne pas activer cette facilité sans comprendre ce risque.
 
 ---
 
-# 23. Visual Studio Code
+## 13. Visual Studio Code
 
-## Vérifier VS Code
+### Vérifier VS Code
 
 ```bash
 code --version
 ```
 
-## Lister les extensions
+### Lister les extensions
 
 ```bash
 code --list-extensions
-```
-
-## Lister les extensions avec versions
-
-```bash
 code --list-extensions --show-versions
 ```
 
----
+### Installer quelques extensions utiles
 
-# 24. Extensions VS Code
-
-## PHP
+#### PHP
 
 ```bash
 code --install-extension bmewburn.vscode-intelephense-client
 code --install-extension xdebug.php-debug
 ```
 
-## JavaScript / React
+#### JavaScript / React
 
 ```bash
 code --install-extension dbaeumer.vscode-eslint
-code --install-extension dsznajder.es7-react-js-snippets
+code --install-extension esbenp.prettier-vscode
 ```
 
-## Python
+#### Python
 
 ```bash
 code --install-extension ms-python.python
 code --install-extension ms-python.vscode-pylance
 code --install-extension ms-python.debugpy
-code --install-extension ms-python.vscode-python-envs
 ```
 
-## Prettier
-
-```bash
-code --install-extension esbenp.prettier-vscode
-```
-
-## Tailwind CSS
+#### HTML / CSS / Tailwind
 
 ```bash
 code --install-extension bradlc.vscode-tailwindcss
-```
-
-## HTML / CSS
-
-```bash
 code --install-extension ecmel.vscode-html-css
-code --install-extension fallenmax.mithril-emmet
 ```
 
-## SCSS
-
-```bash
-code --install-extension sibiraj-s.vscode-scss-formatter
-code --install-extension glenn2223.live-sass
-```
-
-## Markdown
+#### Markdown et icônes
 
 ```bash
 code --install-extension yzhang.markdown-all-in-one
-```
-
-## Icônes
-
-```bash
 code --install-extension pkief.material-icon-theme
 ```
 
-## Base de données
+Installer uniquement les extensions réellement utiles. Une extension dispose de capacités importantes dans l'éditeur : vérifier son éditeur, sa réputation et ses permissions.
+
+### Ouvrir les paramètres JSON
 
 ```bash
-code --install-extension cweijan.dbclient-jdbc
+code "$HOME/.config/Code/User/settings.json"
 ```
 
-## Live Server
-
-```bash
-code --install-extension ritwickdey.liveserver
-```
-
----
-
-# 25. Configuration VS Code
-
-Ouvrir les paramètres JSON :
-
-```bash
-code ~/.config/Code/User/settings.json
-```
-
-Ou depuis VS Code :
-
-```text
-Ctrl + Shift + P
-Preferences: Open User Settings (JSON)
-```
-
-Exemple de configuration :
+Exemple minimal :
 
 ```json
 {
@@ -836,468 +812,188 @@ Exemple de configuration :
 }
 ```
 
+Valider le JSON avant de synchroniser les paramètres.
+
 ---
 
-# 26. Vérification globale
+## 14. Contrôles rapides
+
+### Versions des outils
 
 ```bash
 echo "=== SYSTÈME ==="
 lsb_release -ds
+uname -r
 
-echo
 echo "=== SHELL ==="
 zsh --version
 
-echo
 echo "=== GIT ==="
 git --version
-
-echo
-echo "=== GITHUB CLI ==="
 gh --version | head -n 1
 
-echo
 echo "=== NODE ==="
 node --version
-
-echo
-echo "=== NPM ==="
 npm --version
-
-echo
-echo "=== PNPM ==="
 pnpm --version
 
-echo
 echo "=== PYTHON ==="
 python3 --version
+pipx --version
+uv --version
 
-echo
 echo "=== PHP ==="
 php --version | head -n 1
-
-echo
-echo "=== COMPOSER ==="
 composer --version
 
-echo
-echo "=== MYSQL ==="
+echo "=== BASES DE DONNÉES ==="
 mysql --version
-
-echo
-echo "=== POSTGRESQL ==="
 psql --version
 
-echo
 echo "=== DOCKER ==="
 docker --version
-
-echo
-echo "=== DOCKER COMPOSE ==="
 docker compose version
 
-echo
 echo "=== VS CODE ==="
 code --version | head -n 1
 ```
 
----
+Certaines commandes échoueront si l'outil correspondant n'est pas installé ; c'est normal pour les composants facultatifs.
 
-# 27. Vérification des services
-
-## MySQL
+### État des services
 
 ```bash
-systemctl is-enabled mysql
 systemctl is-active mysql
-```
-
-## PostgreSQL
-
-```bash
-systemctl is-enabled postgresql
 systemctl is-active postgresql
-```
-
-## Docker
-
-```bash
-systemctl is-enabled docker
 systemctl is-active docker
 ```
 
----
-
-# 28. Vérification GitHub
+### Connexions et diagnostics
 
 ```bash
 gh auth status
-```
-
-```bash
 ssh-add -l
-```
-
-```bash
-ssh -T git@github.com
-```
-
----
-
-# 29. Vérification Composer
-
-```bash
 composer diagnose
+pg_isready
 ```
 
 ---
 
-# 30. Vérification Docker
+## 15. Maintenance
 
-```bash
-docker run hello-world
-```
-
-```bash
-docker ps
-```
-
-```bash
-docker images
-```
-
----
-
-# 31. Vérification MySQL
-
-```bash
-mysql -u modev -p \
-  -e "SELECT USER(), CURRENT_USER(), VERSION();"
-```
-
----
-
-# 32. Vérification PostgreSQL
-
-```bash
-psql -U modev -h localhost -d postgres -W
-```
-
-Puis :
-
-```sql
-SELECT current_user, current_database(), version();
-```
-
-Quitter :
-
-```sql
-\q
-```
-
----
-
-# 33. Vérification SSH
-
-```bash
-ls -la ~/.ssh
-```
-
-```bash
-ssh-add -l
-```
-
-```bash
-cat ~/.ssh/id_ed25519.pub
-```
-
-```bash
-ssh -T git@github.com
-```
-
----
-
-# 34. Vérification Zsh
-
-```bash
-echo "$SHELL"
-```
-
-```bash
-echo "$ZSH"
-```
-
-```bash
-grep -vE '^[[:space:]]*(#|$)' ~/.zshrc
-```
-
----
-
-# 35. Vérification des extensions VS Code
-
-```bash
-code --list-extensions --show-versions
-```
-
----
-
-# 36. Maintenance quotidienne
-
-## Mise à jour APT
+### APT
 
 ```bash
 sudo apt update
+apt list --upgradable
 sudo apt upgrade
 ```
 
-## Vérifier les paquets pouvant être supprimés
+### Paquets devenus inutiles
+
+Examiner les paquets proposés avant de confirmer :
 
 ```bash
 sudo apt autoremove
 ```
 
-## Vérifier l'espace disque
+### Espace disque et mémoire
 
 ```bash
 df -h
-```
-
-## Vérifier l'utilisation mémoire
-
-```bash
 free -h
 ```
 
-## Vérifier les processus
+### Processus
 
 ```bash
 btop
 ```
 
+### Dépôts PHP
+
+Dans chaque projet :
+
+```bash
+composer audit
+composer outdated
+```
+
+### Dépendances Node.js
+
+Dans chaque projet :
+
+```bash
+npm audit
+```
+
+Avec pnpm :
+
+```bash
+pnpm audit
+```
+
+Lire les rapports avant d'appliquer des mises à jour majeures.
+
 ---
 
-# 37. Commandes Git essentielles
+## 16. Commandes Git et Docker utiles
 
-## Initialiser un dépôt
+### Git
 
 ```bash
 git init
-```
-
-## Vérifier l'état
-
-```bash
 git status
-```
-
-## Ajouter les fichiers
-
-```bash
 git add .
-```
-
-## Créer un commit
-
-```bash
-git commit -m "Message du commit"
-```
-
-## Ajouter un dépôt distant SSH
-
-```bash
-git remote add origin git@github.com:MoDev228/NOM_DU_REPO.git
-```
-
-## Vérifier le remote
-
-```bash
+git diff --cached
+git commit -m "message du commit"
 git remote -v
-```
-
-## Envoyer vers GitHub
-
-```bash
 git push -u origin main
 ```
 
----
+Avant `git add .`, vérifier que les fichiers sensibles et les fichiers générés sont bien exclus :
 
-# 38. Commandes Docker essentielles
+```bash
+git status --short
+git diff --cached
+```
 
-## Voir les conteneurs actifs
+### Docker
 
 ```bash
 docker ps
-```
-
-## Voir tous les conteneurs
-
-```bash
 docker ps -a
-```
-
-## Voir les images
-
-```bash
-docker images
-```
-
-## Télécharger une image
-
-```bash
+docker image ls
 docker pull IMAGE:TAG
-```
-
-## Créer et démarrer un conteneur
-
-```bash
-docker run IMAGE
-```
-
-## Démarrer un conteneur interactif
-
-```bash
-docker run -it IMAGE bash
-```
-
-## Supprimer un conteneur
-
-```bash
+docker run --rm IMAGE:TAG
+docker logs NOM_OU_ID
+docker stop NOM_OU_ID
 docker rm NOM_OU_ID
 ```
 
-## Supprimer une image
+### Docker Compose
+
+Dans le dossier contenant le fichier `compose.yaml` ou `docker-compose.yml` :
 
 ```bash
-docker rmi IMAGE
-```
-
----
-
-# 39. Commandes Docker Compose essentielles
-
-## Démarrer les services
-
-```bash
-docker compose up
-```
-
-## Démarrer en arrière-plan
-
-```bash
+docker compose config
 docker compose up -d
-```
-
-## Arrêter les services
-
-```bash
+docker compose ps
+docker compose logs -f
 docker compose down
 ```
 
-## Voir les services
-
-```bash
-docker compose ps
-```
-
-## Voir les logs
-
-```bash
-docker compose logs
-```
-
-## Suivre les logs
-
-```bash
-docker compose logs -f
-```
-
-## Reconstruire les images
-
-```bash
-docker compose build
-```
-
-## Reconstruire et démarrer
-
-```bash
-docker compose up -d --build
-```
+**Attention :** `docker compose down -v` supprime également les volumes déclarés par le projet et peut détruire des données. Ne l'utiliser qu'après avoir vérifié les volumes et les sauvegardes.
 
 ---
 
-# 40. Raccourcis de vérification
+## Contribution et mises à jour
 
-## Versions principales
+Ce dépôt est un aide-mémoire personnel. Avant d'ajouter une commande :
 
-```bash
-zsh --version
-git --version
-gh --version
-node --version
-npm --version
-pnpm --version
-python3 --version
-php --version
-composer --version
-mysql --version
-psql --version
-docker --version
-docker compose version
-code --version
-```
+1. Vérifier qu'elle correspond à une version d'Ubuntu ou à un outil réellement utilisé.
+2. Expliquer brièvement son objectif.
+3. Ajouter une commande de vérification lorsque c'est pertinent.
+4. Signaler les risques de sécurité et les opérations destructives.
+5. Éviter de stocker des secrets, des clés privées ou des données personnelles.
 
-## Services
-
-```bash
-systemctl is-active mysql
-systemctl is-active postgresql
-systemctl is-active docker
-```
-
-## GitHub / SSH
-
-```bash
-gh auth status
-ssh-add -l
-ssh -T git@github.com
-```
-
-## Composer
-
-```bash
-composer diagnose
-```
-
-## Docker
-
-```bash
-docker run hello-world
-```
-
----
-
-# 41. Fin de configuration
-
-L'environnement est organisé autour des outils suivants :
-
-```text
-Ubuntu
-├── Zsh
-├── Oh My Zsh
-├── Powerlevel10k
-├── Git
-├── GitHub CLI
-├── SSH
-├── Node.js
-├── npm
-├── pnpm
-├── Python
-├── PHP
-├── Composer
-├── MySQL
-├── PostgreSQL
-├── Docker
-├── Docker Compose
-└── VS Code
-```
